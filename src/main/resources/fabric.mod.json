@@ -1,0 +1,25 @@
+{
+	"schemaVersion": 1,
+	"id": "tekst",
+	"version": "${version}",
+	"name": "Tekst",
+	"description": "Doing silly stuff to optimize Minecraft's text rendering",
+	"authors": [
+		"Tektonikal"
+	],
+	"contact": {
+		"issues": "https://discord.gg/hbcZD7meKw"
+	},
+	"license": "ARR",
+	"icon": "tekst.png",
+	"environment": "client",
+	"mixins": [
+		"ough.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">={loader_version}",
+		"minecraft": "${minecraft_version}}",
+		"fabric-api": "*"
+	},
+	"accessWidener": "tekst.accesswidener"
+}
