@@ -10,3 +10,4 @@ accessible field net/minecraft/client/font/GlyphRenderer$Rectangle green F
 accessible field net/minecraft/client/font/GlyphRenderer$Rectangle blue F
 accessible field net/minecraft/client/font/GlyphRenderer$Rectangle alpha F
 accessible field net/minecraft/client/font/GlyphRenderer$Rectangle zIndex F
+accessible class net/minecraft/client/font/TextRenderer$Drawer

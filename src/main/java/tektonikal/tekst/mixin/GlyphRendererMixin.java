@@ -33,10 +33,10 @@ public class GlyphRendererMixin {
     @Inject(method = "drawRectangle", at = @At(value = "HEAD"))
     public void ough(GlyphRenderer.Rectangle rectangle, Matrix4f matrix, VertexConsumer vertexConsumer, int light, CallbackInfo ci) {
         if (light < 0 && !(rectangle.alpha < 0)) {
-            vertexConsumer.vertex(matrix, rectangle.minX + 1, rectangle.minY + 1, rectangle.zIndex).color(rectangle.red * 0.25F, rectangle.green * 0.25F, rectangle.blue * 0.25F, rectangle.alpha).texture(this.minU, this.minV).light(-light);
-            vertexConsumer.vertex(matrix, rectangle.maxX + 1, rectangle.minY + 1, rectangle.zIndex).color(rectangle.red * 0.25F, rectangle.green * 0.25F, rectangle.blue * 0.25F, rectangle.alpha).texture(this.minU, this.maxV).light(-light);
-            vertexConsumer.vertex(matrix, rectangle.maxX + 1, rectangle.maxY + 1, rectangle.zIndex).color(rectangle.red * 0.25F, rectangle.green * 0.25F, rectangle.blue * 0.25F, rectangle.alpha).texture(this.maxU, this.maxV).light(-light);
-            vertexConsumer.vertex(matrix, rectangle.minX + 1, rectangle.maxY + 1, rectangle.zIndex).color(rectangle.red * 0.25F, rectangle.green * 0.25F, rectangle.blue * 0.25F, rectangle.alpha).texture(this.maxU, this.minV).light(-light);
+            vertexConsumer.vertex(matrix, rectangle.minX + 1, rectangle.minY + 1, rectangle.zIndex - 0.01F).color(rectangle.red * 0.25F, rectangle.green * 0.25F, rectangle.blue * 0.25F, rectangle.alpha).texture(this.minU, this.minV).light(-light);
+            vertexConsumer.vertex(matrix, rectangle.maxX + 1, rectangle.minY + 1, rectangle.zIndex - 0.01F).color(rectangle.red * 0.25F, rectangle.green * 0.25F, rectangle.blue * 0.25F, rectangle.alpha).texture(this.minU, this.maxV).light(-light);
+            vertexConsumer.vertex(matrix, rectangle.maxX + 1, rectangle.maxY + 1, rectangle.zIndex - 0.01F).color(rectangle.red * 0.25F, rectangle.green * 0.25F, rectangle.blue * 0.25F, rectangle.alpha).texture(this.maxU, this.maxV).light(-light);
+            vertexConsumer.vertex(matrix, rectangle.minX + 1, rectangle.maxY + 1, rectangle.zIndex - 0.01F).color(rectangle.red * 0.25F, rectangle.green * 0.25F, rectangle.blue * 0.25F, rectangle.alpha).texture(this.maxU, this.minV).light(-light);
         }
     }
     @ModifyArgs(method = "drawRectangle", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/VertexConsumer;light(I)Lnet/minecraft/client/render/VertexConsumer;"))
