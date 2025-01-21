@@ -8,8 +8,8 @@
     "defaultRequire": 1
   },
   "client": [
+    "DebugHudMixin",
     "DrawerMixin",
-    "GlyphRendererMixin",
     "TextRendererMixin"
   ]
 }

@@ -11,3 +11,5 @@ accessible field net/minecraft/client/font/GlyphRenderer$Rectangle blue F
 accessible field net/minecraft/client/font/GlyphRenderer$Rectangle alpha F
 accessible field net/minecraft/client/font/GlyphRenderer$Rectangle zIndex F
 accessible class net/minecraft/client/font/TextRenderer$Drawer
+accessible method net/minecraft/client/font/TextRenderer getFontStorage (Lnet/minecraft/util/Identifier;)Lnet/minecraft/client/font/FontStorage;
+accessible field net/minecraft/client/font/TextRenderer validateAdvance Z
