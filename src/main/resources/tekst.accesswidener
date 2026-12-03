@@ -1,15 +1,6 @@
-accessWidener v2 named
+accessWidener v2 official
 
-accessible method net/minecraft/client/font/TextRenderer drawGlyph (Lnet/minecraft/client/font/GlyphRenderer;ZZFFFLorg/joml/Matrix4f;Lnet/minecraft/client/render/VertexConsumer;FFFFI)V
-accessible field net/minecraft/client/font/GlyphRenderer$Rectangle minX F
-accessible field net/minecraft/client/font/GlyphRenderer$Rectangle maxX F
-accessible field net/minecraft/client/font/GlyphRenderer$Rectangle minY F
-accessible field net/minecraft/client/font/GlyphRenderer$Rectangle maxY F
-accessible field net/minecraft/client/font/GlyphRenderer$Rectangle red F
-accessible field net/minecraft/client/font/GlyphRenderer$Rectangle green F
-accessible field net/minecraft/client/font/GlyphRenderer$Rectangle blue F
-accessible field net/minecraft/client/font/GlyphRenderer$Rectangle alpha F
-accessible field net/minecraft/client/font/GlyphRenderer$Rectangle zIndex F
-accessible class net/minecraft/client/font/TextRenderer$Drawer
-accessible method net/minecraft/client/font/TextRenderer getFontStorage (Lnet/minecraft/util/Identifier;)Lnet/minecraft/client/font/FontStorage;
-accessible field net/minecraft/client/font/TextRenderer validateAdvance Z
+accessible class net/minecraft/client/gui/font/glyphs/BakedSheetGlyph$GlyphInstance
+accessible class net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder
+accessible field net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder image Lcom/mojang/blaze3d/platform/NativeImage;
+accessible method net/minecraft/client/Minecraft updateFontOptions ()V

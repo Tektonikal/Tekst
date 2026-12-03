@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "tektonikal.tekst.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "BakedSheetGlyphMixin",
+    "BitmapGlyphMixin",
+    "DelayedBakeMixin",
+    "FontManagerMixin",
+    "FontSetMixin",
+    "GuiGraphicsMixin",
+    "GuiRendererMixin",
+    "GuiTextRenderStateMixin",
+    "PreparedTextBuilderMixin",
+    "TextFeatureRendererMixin",
+    "SetScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
