@@ -50,8 +50,8 @@ public class Tekst implements ClientModInitializer {
 	}
 
 	private static boolean set(boolean shadows) {
-		boolean on = config == null || !config.turnOff;
-		boolean quads = on && (config == null || !config.stringQuadsOff);
+		boolean on = config == null || config.enabled;
+		boolean quads = on && (config == null || config.stringQuads);
 		if (on == enabled && quads == stringQuads && shadows == vanillaShadows) {
 			return false;
 		}
