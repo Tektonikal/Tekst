@@ -13,6 +13,6 @@ public final class TekstConfig extends Config {
     public boolean stringQuadsOff;
 
     private TekstConfig() {
-        super("tekst.json", "Tekst", Category.PERFORMANCE);
+        super("tekst.json", "assets/tekst/icon.png", "Tekst", Category.PERFORMANCE);
     }
 }

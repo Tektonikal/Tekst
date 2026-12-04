@@ -11,7 +11,7 @@
 		"issues": "https://discord.gg/hbcZD7meKw"
 	},
 	"license": "GPL-3.0",
-	"icon": "tekst.png",
+	"icon": "assets/tekst/icon.png",
 	"environment": "client",
 	"entrypoints": {
 		"client": [
