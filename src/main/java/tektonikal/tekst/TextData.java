@@ -79,7 +79,7 @@ public final class TextData {
         if (data.runs == null) {
             data.runs = data.collectRuns(prepared, false);
         }
-        if (Tekst.stringQuads && data.quadPages == null && Tekst.vanillaShadows && data.steady() && quadTimeLeft()) {
+        if (Tekst.stringQuads && data.quadPages == null && Tekst.bakeTextColors && data.steady() && quadTimeLeft()) {
             data.runs = data.stringQuads(data.runs, false);
             data.boldRuns = data.boldRuns == null ? null : data.stringQuads(data.boldRuns, false);
         }
@@ -151,7 +151,7 @@ public final class TextData {
     private TextRenderable @Nullable [] world;
 
     public static void visitWorld(Font.PreparedText prepared, Font.GlyphVisitor visitor, Operation<Void> original) {
-        TextData data = Tekst.stringQuads && Tekst.vanillaShadows && RenderSystem.isOnRenderThread() && (Object) prepared instanceof Holder holder ? holder.tekst$data() : null;
+        TextData data = Tekst.stringQuads && Tekst.bakeTextColors && RenderSystem.isOnRenderThread() && (Object) prepared instanceof Holder holder ? holder.tekst$data() : null;
         if (data != null) {
             data.checkQuadPages();
         }

@@ -271,7 +271,7 @@ public final class GlyphBaker {
     }
 
     private static boolean exactShadow(@Nullable Pixels pixels, int color, int shadowColor) {
-        if (pixels == null || !Tekst.vanillaShadows || shadowColor != ARGB.scaleRGB(color, 0.25F)) {
+        if (pixels == null || !Tekst.bakeTextColors || shadowColor != ARGB.scaleRGB(color, 0.25F)) {
             return false;
         }
         if (pixels.ensureFullyWhite()) {

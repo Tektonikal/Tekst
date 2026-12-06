@@ -1,10 +1,23 @@
 package tektonikal.tekst;
 
+//? if >=26.3
+import com.mojang.renderpearl.api.pipeline.ShaderType;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.io.InputStream;
+import java.io.IOException;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.nio.charset.StandardCharsets;
 
 public class Tekst implements ClientModInitializer {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Tekst");
@@ -17,7 +30,7 @@ public class Tekst implements ClientModInitializer {
 	public static long frameNanos;
 	public static int frames;
 	public static int epoch;
-	public static boolean vanillaShadows = sciophobiaIsDefault();
+	public static boolean bakeTextColors = sciophobiaIsDefault();
 	private static int ticks;
 
 	private static boolean sciophobiaIsDefault() {
@@ -43,6 +56,47 @@ public class Tekst implements ClientModInitializer {
 		}
 	}
 
+	// 26.2: `#moj_import <id>` 26.3: `#include <id>`
+	public static final Pattern INCLUDE = Pattern.compile("#\\s*(?:moj_import|include)\\s*[<\"]([^>\"]+)[>\"]");
+	private static boolean vanillaTextShaders = true, sciophobiaDefault = bakeTextColors;
+
+	// text pipelines use the same thing
+	public static List<Identifier> textShaderFiles() {
+		//? if >=26.3 {
+		Identifier vertex = RenderPipelines.TEXT.getShaders().get(ShaderType.VERTEX), fragment = RenderPipelines.TEXT.getShaders().get(ShaderType.FRAGMENT);
+		//?} else
+		/*Identifier vertex = RenderPipelines.TEXT.getVertexShader(), fragment = RenderPipelines.TEXT.getFragmentShader();*/
+		return List.of(vertex.withPath(path -> "shaders/" + path + ".vsh"), fragment.withPath(path -> "shaders/" + path + ".fsh"));
+	}
+
+	public static void checkTextShaders(ResourceManager resources) {
+		vanillaTextShaders = textShaderFiles().stream().allMatch(file -> fromVanilla(resources, file));
+		bakeTextColors = sciophobiaDefault && vanillaTextShaders;
+	}
+
+	//check only vanilla
+	private static boolean fromVanilla(ResourceManager resources, Identifier file) {
+		Resource resource = resources.getResource(file).orElse(null);
+		if (resource == null) {
+			return true;
+		}
+		if (!resource.sourcePackId().equals("vanilla")) {
+			return false;
+		}
+		try (InputStream in = resource.open()) {
+			Matcher include = INCLUDE.matcher(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+			while (include.find()) {
+				Identifier id = Identifier.tryParse(include.group(1));
+				if (id != null && !fromVanilla(resources, id.withPrefix("shaders/include/"))) {
+					return false;
+				}
+			}
+			return true;
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
 	public static void nextFrame() {
 		frames++;
 		frameNanos = System.nanoTime();
@@ -52,12 +106,12 @@ public class Tekst implements ClientModInitializer {
 	private static boolean set(boolean shadows) {
 		boolean on = config == null || config.enabled;
 		boolean quads = on && (config == null || config.stringQuads);
-		if (on == enabled && quads == stringQuads && shadows == vanillaShadows) {
+		if (on == enabled && quads == stringQuads && shadows == bakeTextColors) {
 			return false;
 		}
 		enabled = on;
 		stringQuads = quads;
-		vanillaShadows = shadows;
+		bakeTextColors = shadows;
 		return true;
 	}
 
@@ -70,7 +124,7 @@ public class Tekst implements ClientModInitializer {
 			LOGGER.warn("Settings page unavailable, using defaults", e);
 			config = null;
 		}
-		set(vanillaShadows);
+		set(bakeTextColors);
 		if (!enabled) {
 			LOGGER.info("Turned off");
 		}
@@ -80,7 +134,10 @@ public class Tekst implements ClientModInitializer {
 			}
 			GlyphBaker.tick();
 			boolean was = enabled;
-			if (set(++ticks % 20 == 0 ? sciophobiaIsDefault() : vanillaShadows)) {
+			if (++ticks % 20 == 0) {
+				sciophobiaDefault = sciophobiaIsDefault();
+			}
+			if (set(sciophobiaDefault && vanillaTextShaders)) {
 				if (was != enabled) {
 					LOGGER.info("Turned {}", enabled ? "on" : "off");
 				}
