@@ -12,6 +12,7 @@
     "GuiGraphicsMixin",
     "GuiRendererMixin",
     "GuiTextRenderStateMixin",
+    "NameTagFeatureRendererMixin",
     "PreparedTextBuilderMixin",
     "TextFeatureRendererMixin",
     "SetScreenMixin"

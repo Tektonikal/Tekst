@@ -1,4 +1,4 @@
-mod.version = "2.2.0"
+mod.version = "2.3.0"
 
 deps.fabric_loader = "0.20.1"
 loomx.loom_version = "1.19-SNAPSHOT"
@@ -48,3 +48,12 @@ deps.minecraft = "26.3"
 mod.mc_compat = "~26.3"
 deps.fabric_api = "0.166.2+26.3"
 deps.sodium = "mc26.3-0.9.2-fabric"
+
+["26.4"]
+deps.polydium = "OjHJAIfr"
+deps.sciophobia = "NPhooHoA"
+deps.minecraft = "26.4"
+mod.mc_compat = "~26.4"
+deps.fabric_api = "0.169.3+26.4"
+deps.sodium = "mc26.4-0.9.4-fabric"
+dev.mods = "oneconfig:JcUdTlik,polycompose:H4w2vAUR,fabric-language-kotlin:5gm6MHc3"

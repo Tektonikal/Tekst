@@ -13,6 +13,8 @@ import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+//? if >= 26.4
+//import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.font.glyphs.BakedSheetGlyph;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -33,7 +35,10 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import net.minecraft.util.FormattedCharSequence;
+
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 
 public final class TextData {
@@ -51,6 +56,95 @@ public final class TextData {
     private boolean bold;
     private long since = Tekst.frameNanos, seen = Tekst.frameNanos;
     private @Nullable List<GlyphBaker.QuadPage> quadPages;
+    private int evictions = -1;
+    private long touched;
+
+    private static final int PLACED_LIMIT = 8192;
+    private static final IdentityHashMap<FormattedCharSequence, TextData> placed = new IdentityHashMap<>();
+    private @Nullable FormattedCharSequence key;
+    private @Nullable Font font;
+    private float x, y, dx, dy;
+    private int color, background, submitted;
+    private boolean shadow, includeEmpty;
+    private long used;
+    private TextRenderable @Nullable [] layout;
+
+    public static void place(Font.PreparedText prepared, Font font, FormattedCharSequence text, float x, float y, int color, boolean shadow, boolean includeEmpty, int background) {
+        if (!((Object) prepared instanceof Holder holder) || !RenderSystem.isOnRenderThread()) {
+            return;
+        }
+        TextData data = holder.tekst$data();
+        if (data.font != null) {
+            return;
+        }
+        data.font = font;
+        data.key = text;
+        data.x = x;
+        data.y = y;
+        data.color = color;
+        data.background = background;
+        data.shadow = shadow;
+        data.includeEmpty = includeEmpty;
+        data.layout = visit(prepared);
+        TextData from = placed.get(text);
+        if (from != null && from.font == font && from.color == color && from.background == background && from.shadow == shadow
+                && from.includeEmpty == includeEmpty && from.layout != null) {
+            data.follow(from);
+        }
+    }
+
+    private void follow(TextData from) {
+        float dx = this.x - (from.x - from.dx), dy = this.y - (from.y - from.dy);
+        if (!sameLayout(from.layout, this.layout, dx, dy)) {
+            return;
+        }
+        this.layout = from.layout;
+        this.dx = dx;
+        this.dy = dy;
+        this.runs = copy(from.runs);
+        this.boldRuns = copy(from.boldRuns);
+        this.bold = from.bold;
+        this.quadPages = from.quadPages == null ? null : new ArrayList<>(from.quadPages);
+        this.since = from.since;
+        this.seen = from.seen;
+    }
+
+    private static Run @Nullable [] copy(Run @Nullable [] runs) {
+        return runs == null ? null : java.util.Arrays.stream(runs).map(Run::copy).toArray(Run[]::new);
+    }
+
+    private static boolean sameLayout(TextRenderable[] origin, TextRenderable[] moved, float dx, float dy) {
+        if (origin.length != moved.length) {
+            return false;
+        }
+        for (int i = 0; i < origin.length; i++) {
+            if (!(origin[i] instanceof BakedSheetGlyph.GlyphInstance a) || !(moved[i] instanceof BakedSheetGlyph.GlyphInstance b)
+                    || a.glyph() != b.glyph() || a.x() + dx != b.x() || a.y() + dy != b.y() || a.color() != b.color() || a.shadowColor() != b.shadowColor()
+                    || a.boldOffset() != b.boldOffset() || a.shadowOffset() != b.shadowOffset() || (a.style() != b.style() && !a.style().equals(b.style()))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void register() {
+        this.used = Tekst.frameNanos;
+        if (this.key != null && this.submitted != 0 && this.submitted != Tekst.frames) {
+            if (placed.size() < PLACED_LIMIT) {
+                placed.put(this.key, this);
+            }
+            this.key = null;
+        }
+        this.submitted = Tekst.frames;
+    }
+
+    static void sweep(long cutoff) {
+        placed.values().removeIf(data -> data.used < cutoff);
+    }
+
+    static void forget() {
+        placed.clear();
+    }
 
     public @Nullable ScreenRectangle bounds(Font.PreparedText prepared, Operation<ScreenRectangle> original) {
         if (!this.boundsKnown) {
@@ -76,15 +170,17 @@ public final class TextData {
         Font.PreparedText prepared = text.ensurePrepared();
         TextData data = (Object) prepared instanceof Holder holder ? holder.tekst$data() : new TextData();
         data.checkQuadPages();
+        data.register();
         if (data.runs == null) {
             data.runs = data.collectRuns(prepared, false);
         }
+        Matrix3x2fc pose = data.dx == 0 && data.dy == 0 ? text.pose : new Matrix3x2f(text.pose).translate(data.dx, data.dy);
         if (Tekst.stringQuads && data.quadPages == null && Tekst.bakeTextColors && data.steady() && quadTimeLeft()) {
             data.runs = data.stringQuads(data.runs, false);
             data.boldRuns = data.boldRuns == null ? null : data.stringQuads(data.boldRuns, false);
         }
         Run[] runs = data.runs;
-        if (data.bold && boldIsExact(text.pose) && (data.boldRuns != null || data.quadPages == null || quadTimeLeft())) {
+        if (data.bold && boldIsExact(pose) && (data.boldRuns != null || data.quadPages == null || quadTimeLeft())) {
             if (data.boldRuns == null) {
                 Run[] boldRuns = data.collectRuns(prepared, true);
                 data.boldRuns = data.quadPages != null ? data.stringQuads(boldRuns, false) : boldRuns;
@@ -92,7 +188,7 @@ public final class TextData {
             runs = data.boldRuns;
         }
         for (Run run : runs) {
-            state.addGlyphToCurrentLayer(new Element(text.pose, run, text.scissor));
+            state.addGlyphToCurrentLayer(new Element(pose, run, text.scissor));
         }
     }
 
@@ -118,9 +214,11 @@ public final class TextData {
     }
 
     private void checkQuadPages() {
-        if (this.quadPages == null) {
+        if (this.quadPages == null || (this.evictions == GlyphBaker.evictions && Tekst.frameNanos - this.touched < 250_000_000L)) {
             return;
         }
+        this.evictions = GlyphBaker.evictions;
+        this.touched = Tekst.frameNanos;
         for (GlyphBaker.QuadPage page : this.quadPages) {
             if (page.evicted) {
                 this.quadPages = null;
@@ -151,7 +249,8 @@ public final class TextData {
     private TextRenderable @Nullable [] world;
 
     public static void visitWorld(Font.PreparedText prepared, Font.GlyphVisitor visitor, Operation<Void> original) {
-        TextData data = Tekst.stringQuads && Tekst.bakeTextColors && RenderSystem.isOnRenderThread() && (Object) prepared instanceof Holder holder ? holder.tekst$data() : null;
+        TextData data = Tekst.stringQuads && Tekst.bakeTextColors && RenderSystem.isOnRenderThread() && (Object) prepared instanceof Holder holder
+                && holder.tekst$data().dx == 0 && holder.tekst$data().dy == 0 ? holder.tekst$data() : null;
         if (data != null) {
             data.checkQuadPages();
         }
@@ -168,35 +267,42 @@ public final class TextData {
     }
     //?}
 
-    private Run[] collectRuns(Font.PreparedText prepared, boolean bakeBold) {
-        RunBuilder runs = new RunBuilder();
+    private static TextRenderable[] visit(Font.PreparedText prepared) {
+        List<TextRenderable> out = new ArrayList<>();
         prepared.visit(new Font.GlyphVisitor() {
             //? if >= 26.2 {
             @Override
             public void acceptRenderable(TextRenderable renderable) {
-                this.add(renderable);
+                out.add(renderable);
             }
             //?} else {
             /*@Override
             public void acceptGlyph(TextRenderable.Styled glyph) {
-                this.add(glyph);
+                out.add(glyph);
             }
 
             @Override
             public void acceptEffect(TextRenderable effect) {
-                this.add(effect);
+                out.add(effect);
             }
             *///?}
-
-            private void add(TextRenderable renderable) {
-                if (renderable instanceof BakedSheetGlyph.GlyphInstance glyph && glyph.style().isBold()) {
-                    TextData.this.bold = true;
-                    TextRenderable baked = bakeBold ? GlyphBaker.bold(glyph) : null;
-                    renderable = baked == null ? renderable : baked;
-                }
-                runs.add(renderable);
-            }
         });
+        return out.toArray(TextRenderable[]::new);
+    }
+
+    private Run[] collectRuns(Font.PreparedText prepared, boolean bakeBold) {
+        if (this.layout == null) {
+            this.layout = visit(prepared);
+        }
+        RunBuilder runs = new RunBuilder();
+        for (TextRenderable renderable : this.layout) {
+            if (renderable instanceof BakedSheetGlyph.GlyphInstance glyph && glyph.style().isBold()) {
+                this.bold = true;
+                TextRenderable baked = bakeBold ? GlyphBaker.bold(glyph) : null;
+                renderable = baked == null ? renderable : baked;
+            }
+            runs.add(renderable);
+        }
         return runs.build();
     }
 
@@ -207,6 +313,9 @@ public final class TextData {
         }
 
         @Override
+        //? if >= 26.4 {
+        /*public GuiPipeline pipeline() {
+        *///?} else
         public RenderPipeline pipeline() {
             return this.run.pipeline;
         }
@@ -225,11 +334,14 @@ public final class TextData {
     static final class RunBuilder {
         private final List<Run> runs = new ArrayList<>(2);
         private List<TextRenderable> glyphs;
+        //? if >= 26.4 {
+        /*private GuiPipeline pipeline;
+        *///?} else
         private RenderPipeline pipeline;
         private GpuTextureView view;
 
         void add(TextRenderable renderable) {
-            RenderPipeline pipeline = renderable.guiPipeline();
+            var pipeline = renderable.guiPipeline();
             GpuTextureView view = renderable.textureView();
             if (this.glyphs == null || pipeline != this.pipeline || view != this.view) {
                 this.endRun();
@@ -263,6 +375,9 @@ public final class TextData {
         private static final MemoryStack STACK = MemoryStack.create();
 
         private final List<TextRenderable> glyphs;
+        //? if >= 26.4 {
+        /*final GuiPipeline pipeline;
+        *///?} else
         final RenderPipeline pipeline;
         final GpuTextureView view;
         private TextureSetup setup;
@@ -273,6 +388,9 @@ public final class TextData {
         private final Matrix3x2f lastPose = new Matrix3x2f().zero();
         private boolean dynamic;
 
+        //? if >= 26.4 {
+        /*public Run(List<TextRenderable> glyphs, GuiPipeline pipeline, GpuTextureView view) {
+        *///?} else
         public Run(List<TextRenderable> glyphs, RenderPipeline pipeline, GpuTextureView view) {
             this.glyphs = List.copyOf(glyphs);
             this.pipeline = pipeline;
@@ -281,6 +399,10 @@ public final class TextData {
 
         public List<TextRenderable> glyphs() {
             return this.glyphs;
+        }
+
+        Run copy() {
+            return new Run(this.glyphs, this.pipeline, this.view);
         }
 
         TextureSetup setup() {
@@ -391,7 +513,7 @@ public final class TextData {
 
         private @Nullable MeshData capture(Matrix3x2fc pose, int count) {
             //? if >= 26.2 {
-            BufferBuilder capture = new BufferBuilder(SCRATCH, this.pipeline.getPrimitiveTopology(), this.format());
+            BufferBuilder capture = new BufferBuilder(SCRATCH, this.raw().getPrimitiveTopology(), this.format());
             //?} else
             /*BufferBuilder capture = new BufferBuilder(SCRATCH, this.pipeline.getVertexFormatMode(), this.format());*/
             this.render(pose, capture, count);
@@ -405,8 +527,12 @@ public final class TextData {
             }
         }
 
+        private RenderPipeline raw() {
+            return this.pipeline/*? if >= 26.4 {*//*.pipeline()*//*?}*/;
+        }
+
         private VertexFormat format() {
-            return /*? if >= 26.2 {*/this.pipeline.getVertexFormatBinding(0)/*?} else {*//*this.pipeline.getVertexFormat()*//*?}*/;
+            return /*? if >= 26.2 {*/this.raw().getVertexFormatBinding(0)/*?} else {*//*this.pipeline.getVertexFormat()*//*?}*/;
         }
     }
 }

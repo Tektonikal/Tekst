@@ -5,6 +5,9 @@ import com.mojang.renderpearl.api.pipeline.ShaderType;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} else
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -62,7 +65,9 @@ public class Tekst implements ClientModInitializer {
 
 	// text pipelines use the same thing
 	public static List<Identifier> textShaderFiles() {
-		//? if >=26.3 {
+		//? if >=26.4 {
+		/*Identifier vertex = GuiPipeline.TEXT.pipeline().getShaders().get(ShaderType.VERTEX), fragment = GuiPipeline.TEXT.pipeline().getShaders().get(ShaderType.FRAGMENT);
+		*///?} else if >=26.3 {
 		Identifier vertex = RenderPipelines.TEXT.getShaders().get(ShaderType.VERTEX), fragment = RenderPipelines.TEXT.getShaders().get(ShaderType.FRAGMENT);
 		//?} else
 		/*Identifier vertex = RenderPipelines.TEXT.getVertexShader(), fragment = RenderPipelines.TEXT.getFragmentShader();*/

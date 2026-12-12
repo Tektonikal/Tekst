@@ -39,12 +39,14 @@ public final class TextCache {
         if (Tekst.frameNanos - lastSweep > 1_000_000_000L) {
             long cutoff = lastSweep;
             orders.values().removeIf(order -> order.used < cutoff);
+            TextData.sweep(cutoff);
             lastSweep = Tekst.frameNanos;
         }
     }
 
     public static void clear() {
         orders.clear();
+        TextData.forget();
     }
 
     public static FormattedCharSequence visualOrder(String text, Language current, FormattedText formatted, Operation<FormattedCharSequence> original) {
@@ -64,9 +66,15 @@ public final class TextCache {
     }
 
     public static Font.PreparedText prepare(Font font, FormattedCharSequence text, float x, float y, int color, boolean shadow, boolean includeEmpty, int background, Operation<Font.PreparedText> original) {
-        if (!(text instanceof Order order)) {
-            return original.call(font, text, x, y, color, shadow, /*? if >= 1.21.11 {*/includeEmpty, /*?}*/background);
+        Font.PreparedText prepared = text instanceof Order order ? prepare(font, order, x, y, color, shadow, includeEmpty, background, original)
+                : original.call(font, text, x, y, color, shadow, /*? if >= 1.21.11 {*/includeEmpty, /*?}*/background);
+        if (Tekst.enabled) {
+            TextData.place(prepared, font, text, x, y, color, shadow, includeEmpty, background);
         }
+        return prepared;
+    }
+
+    private static Font.PreparedText prepare(Font font, Order order, float x, float y, int color, boolean shadow, boolean includeEmpty, int background, Operation<Font.PreparedText> original) {
         int generation = PolydiumText.generation();
         boolean same = order.prepared != null && order.font == font && order.x == x && order.y == y && order.color == color && order.background == background
                 && order.shadow == shadow && order.includeEmpty == includeEmpty && order.epoch == Tekst.epoch && order.generation == generation;

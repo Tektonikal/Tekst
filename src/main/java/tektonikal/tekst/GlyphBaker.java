@@ -7,6 +7,10 @@ import com.mojang.blaze3d.font.UnbakedGlyph;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
+//? if >= 26.3 {
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.font.FontTexture;
 import net.minecraft.client.gui.font.GlyphRenderTypes;
@@ -189,9 +193,13 @@ public final class GlyphBaker {
                         for (int i = 0; i < data.length; i++) {
                             MemoryUtil.memPutInt(pointer + 4L * i, ARGB.toABGR(data[i]));
                         }
-                        //? if >= 26.2 {
-                        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, out, 0, 0, x, y);
-                        //?} else
+                        //? if >= 26.3 {
+                        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+                        GpuBufferSlice staging = encoder.transientMemory().uploadStaging(out.getPixelBytes(), 4L, 16);
+                        encoder.copyBufferToTexture(staging, 0, 0, width, height, texture, x, y, width, height, 0, 0);
+                        //?} else if >= 26.2 {
+                        /*RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, out, 0, 0, x, y);
+                        *///?} else
                         /*RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, out, 0, 0, x, y, width, height, 0, 0);*/
                     }
                 }
@@ -330,20 +338,30 @@ public final class GlyphBaker {
         private QuadPage(int slot) {
             this.slot = slot;
             this.id = Identifier.fromNamespaceAndPath("tekst", "string_quads/" + slot);
+            //? if >= 26.4 {
+            /*this.texture = new FontTexture(Minecraft.getInstance().getTextureManager(), this.id, GlyphRenderTypes.createForColorTexture(this.id), true);
+            *///?} else {
             this.texture = new FontTexture(this.id::toString, GlyphRenderTypes.createForColorTexture(this.id), true);
             Minecraft.getInstance().getTextureManager().register(this.id, this.texture);
+            //?}
         }
 
         private void evict() {
             this.evicted = true;
+            evictions++;
+            //? if >= 26.4 {
+            /*this.texture.close();
+            *///?} else
             Minecraft.getInstance().getTextureManager().release(this.id);
         }
     }
 
     private static final int QUAD_TEXELS = 1 << 20;
     private static final QuadPage[] quadPages = new QuadPage[16];
+    static int evictions;
     private static int pageLimit = quadPages.length;
     private static final GlyphInfo QUAD_INFO = GlyphInfo.simple(0);
+    private static final Style ITALIC = Style.EMPTY.withItalic(true);
     private static @Nullable QuadPage doomed;
     private static long lastDoomed;
 
@@ -397,7 +415,7 @@ public final class GlyphBaker {
     private static boolean fits(BakedSheetGlyph.GlyphInstance glyph, boolean world) {
         Pixels pixels = ((Baked) glyph.glyph()).tekst$pixels();
         float shadow = shadow(glyph), bold = boldOffset(glyph);
-        return pixels != null && !glyph.style().isItalic() && (!glyph.style().isBold() || (world && bold >= 1))
+        return pixels != null && (!glyph.style().isItalic() || shadow == 0) && (!glyph.style().isBold() || (world && bold >= 1))
                 && (!world || glyph.shadowColor() == 0 || (!glyph.style().isStrikethrough() && !glyph.style().isUnderlined()))
                 && (ARGB.alpha(glyph.color()) == 255 || (shadow == 0 && bold == 0)) && (glyph.shadowColor() == 0 || ARGB.alpha(glyph.shadowColor()) == 255)
                 && shadow == (int) shadow && bold == (int) bold && pixels.hasBinaryAlpha();
@@ -418,7 +436,9 @@ public final class GlyphBaker {
     private static boolean sameGrid(BakedSheetGlyph.GlyphInstance first, BakedSheetGlyph.GlyphInstance glyph) {
         float fx = frac(left(first)), fy = frac(top(first));
         float x = left(glyph) - fx, y = top(glyph) - fy;
-        return ARGB.alpha(glyph.color()) == ARGB.alpha(first.color()) && x == (int) x && y == (int) y;
+        boolean italic = first.style().isItalic();
+        return ARGB.alpha(glyph.color()) == ARGB.alpha(first.color()) && x == (int) x && y == (int) y
+                && glyph.style().isItalic() == italic && (!italic || glyph.y() == first.y());
     }
 
     private static void flush(List<BakedSheetGlyph.GlyphInstance> stretch, List<TextRenderable> out, List<QuadPage> pages) {
@@ -457,8 +477,9 @@ public final class GlyphBaker {
             int bold = (int) boldOffset(glyph), color = glyph.color() | 0xFF000000;
             image.paintGlyph(pixels, x, y, bold, shadow, color, shadow != 0 ? glyph.shadowColor() : 0, false);
         }
-        BakedGlyph baked = stitchQuad(image.bitmap(minX + fx, minY + fy), pages);
-        return baked == null ? null : baked.createGlyph(0, 0, alpha << 24 | 0xFFFFFF, 0, Style.EMPTY, 0, 0);
+        float baseline = first.style().isItalic() ? first.y() : 0;
+        BakedGlyph baked = stitchQuad(image.bitmap(minX + fx, minY + fy - baseline), pages);
+        return baked == null ? null : baked.createGlyph(0, baseline, alpha << 24 | 0xFFFFFF, 0, first.style().isItalic() ? ITALIC : Style.EMPTY, 0, 0);
     }
 
     private static int lastSlot;
@@ -497,8 +518,13 @@ public final class GlyphBaker {
             }
             target = quadPages[free] = new QuadPage(free);
             lastSlot = free;
+            //? if >= 26.4 {
+            /*long texels = 256L * 256;
+            *///?} else {
             GpuTexture texture = target.texture.getTexture();
-            pageLimit = Math.clamp(QUAD_TEXELS / ((long) texture.getWidth(0) * texture.getHeight(0)), 1, quadPages.length);
+            long texels = (long) texture.getWidth(0) * texture.getHeight(0);
+            //?}
+            pageLimit = Math.clamp(QUAD_TEXELS / texels, 1, quadPages.length);
             glyph = target.texture.add(QUAD_INFO, bitmap);
         }
         target.used = Tekst.frameNanos;
